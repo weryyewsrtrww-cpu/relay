@@ -31,15 +31,15 @@ http.createServer((req, res) => {
       try { const m = JSON.parse(body); p.done(m.status, m.body); send(res, 200); } catch { send(res, 400); }
       return;
     }
-    const m = path.match(/^\/mcp\/([0-9a-f]{32})$/);
+    const m = path.match(/^\/mcp\/([0-9a-f]{32})(?:\/([0-9a-f]{32,}))?$/);
     if (!m) return send(res, path === '/' ? 200 : 404);
     if (req.method !== 'POST') return send(res, 405);
     const r = rooms.get(m[1]);
-    if (!r || Date.now() - r.seen > 40000 || r.queue.length > 20) return send(res, 503, '{"error":"Mobile Studio is offline"}');
+    if (!r || Date.now() - r.seen > 600000 || r.queue.length > 20) return send(res, 503, '{"error":"Mobile Studio is offline"}');
     const rid = crypto.randomUUID();
     const timer = setTimeout(() => { pending.delete(rid); send(res, 504); }, 60000);
     pending.set(rid, { channel: m[1], done: (status, out) => { clearTimeout(timer); pending.delete(rid); send(res, status, out); } });
-    r.queue.push({ rid, auth: req.headers.authorization || '', body });
+    r.queue.push({ rid, auth: m[2] ? 'Bearer ' + m[2] : req.headers.authorization || '', body });
     pump(r);
   });
 }).listen(process.env.PORT || 3000);
